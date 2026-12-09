@@ -1,107 +1,133 @@
-// src/App.jsx
-import React, { useState, useMemo, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import bibleData from './bibleData.json';
 
+const compareNames = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+const translations = [...bibleData].sort((a, b) => compareNames(a.translation, b.translation));
+
+const translationsByLanguage = new Map();
+const translationNameCounts = new Map();
+const translationsById = new Map();
+
+function translationId({ translation, language }) {
+  return JSON.stringify([translation, language]);
+}
+
+function translationLabel({ translation, language }) {
+  return `${translation} (${language})`;
+}
+
+for (const entry of translations) {
+  const { translation, language } = entry;
+  if (!translationsByLanguage.has(language)) translationsByLanguage.set(language, []);
+  translationsByLanguage.get(language).push(translation);
+  translationNameCounts.set(translation, (translationNameCounts.get(translation) ?? 0) + 1);
+  translationsById.set(translationId(entry), entry);
+}
+
+const languages = [...translationsByLanguage.keys()].sort((a, b) => a.localeCompare(b));
+
+function updateHiddenFields(form, fields) {
+  for (const [name, value] of Object.entries(fields)) {
+    const input = form.querySelector(`input[name="${name}"]`);
+    if (input && input.value !== value) {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+}
+
 export default function App() {
-  // 1️⃣ Sort all translations A→Z
-  const sortedBibleData = useMemo(
-    () =>
-      [...bibleData].sort((a, b) =>
-        a.translation.localeCompare(b.translation, undefined, { sensitivity: 'base' })
-      ),
-    []
-  );
-
-  // State for translation dropdown (mode: translation)
-  const [selectedTranslation, setSelectedTranslation] = useState(
-    sortedBibleData[0]?.translation || ''
-  );
-
-  // 2️⃣ Group by language
-  const langMap = useMemo(() => {
-    return bibleData.reduce((map, { translation, language }) => {
-      (map[language] ??= []).push(translation);
-      return map;
-    }, {});
-  }, []);
-
-  // 3️⃣ Sorted list of languages
-  const sortedLanguages = useMemo(
-    () => Object.keys(langMap).sort((a, b) => a.localeCompare(b)),
-    [langMap]
-  );
-
-  // UI state
   const [mode, setMode] = useState('translation');
-  const [selectedLanguage, setSelectedLanguage] = useState(
-    sortedLanguages[0] || ''
+  const [selectedTranslationId, setSelectedTranslationId] = useState(
+    translations.length ? translationId(translations[0]) : ''
   );
-
-  // 4️⃣ Translations for the selected language
-  const languageTranslations = useMemo(
-    () => (langMap[selectedLanguage] || []).sort((a, b) =>
-      a.localeCompare(b, undefined, { sensitivity: 'base' })
-    ),
-    [langMap, selectedLanguage]
-  );
-
-  // State for second dropdown (mode: language)
+  const [selectedLanguage, setSelectedLanguage] = useState(languages[0] ?? '');
+  const languageTranslations = translationsByLanguage.get(selectedLanguage) ?? [];
   const [selectedLangTranslation, setSelectedLangTranslation] = useState(
-    languageTranslations[0] || ''
+    languageTranslations[0] ?? ''
   );
-  useEffect(() => {
-    setSelectedLangTranslation(languageTranslations[0] || '');
-  }, [languageTranslations]);
+  const [formLoadFailed, setFormLoadFailed] = useState(false);
+  const formContainer = useRef(null);
+  const hubspotForm = useRef(null);
+  const latestFields = useRef(null);
 
-  // 5️⃣ Load HubSpot form once on mount
+  function selectLanguage(language) {
+    setSelectedLanguage(language);
+    setSelectedLangTranslation(translationsByLanguage.get(language)?.[0] ?? '');
+  }
+
   useEffect(() => {
+    const entry = translationsById.get(selectedTranslationId);
+    let translation = entry?.translation ?? '';
+    if (entry && translationNameCounts.get(translation) > 1) {
+      translation = translationLabel(entry);
+    }
+
+    const fields = {
+      trading_as__if_applicable_: mode === 'translation' ? translation : selectedLanguage,
+      company: mode === 'translation' ? '' : selectedLangTranslation,
+    };
+    latestFields.current = fields;
+    if (hubspotForm.current) updateHiddenFields(hubspotForm.current, fields);
+  }, [mode, selectedTranslationId, selectedLanguage, selectedLangTranslation]);
+
+  useEffect(() => {
+    const container = formContainer.current;
     const scriptId = 'hubspot-forms-script';
+    let active = true;
+    let script;
+
+    function showLoadError() {
+      if (active) setFormLoadFailed(true);
+    }
+
     function createHubspotForm() {
-      if (!window.hbspt) return;
+      if (!active) return;
+      if (!window.hbspt?.forms?.create) {
+        showLoadError();
+        return;
+      }
+
       window.hbspt.forms.create({
         portalId: '146384551',
         formId: '214dd91e-f88c-4f37-9eb9-faeee3ca41e9',
         target: '#hubspotFormContainer',
-        onFormReady: () => {
-          updateHiddenFields();
-        }
+        onFormReady: ($form) => {
+          if (!active) return;
+          const form = $form?.[0] ?? container.querySelector('form');
+          if (!form) return;
+
+          hubspotForm.current = form;
+          updateHiddenFields(form, latestFields.current);
+        },
       });
     }
 
-    if (!document.getElementById(scriptId)) {
-      const script = document.createElement('script');
-      script.id = scriptId;
-      script.src = 'https://js.hsforms.net/forms/v2.js';
-      script.defer = true;
-      script.onload = createHubspotForm;
-      document.body.appendChild(script);
+    if (window.hbspt?.forms?.create) {
+      queueMicrotask(createHubspotForm);
     } else {
-      createHubspotForm();
-    }
-  }, []);
+      script = document.getElementById(scriptId);
+      const needsScript = !script;
+      if (needsScript) {
+        script = document.createElement('script');
+        script.id = scriptId;
+        script.src = 'https://js.hsforms.net/forms/embed/v2.js';
+        script.async = true;
+      }
 
-  // 6️⃣ Update hidden HubSpot fields whenever choices change
-  useEffect(() => {
-    function updateHiddenFields() {
-      const fieldOne = document.querySelector(
-        'input[name="trading_as__if_applicable_"]'
-      );
-      const fieldTwo = document.querySelector(
-        'input[name="company"]'
-      );
-      if (fieldOne) {
-        fieldOne.value = mode === 'translation'
-          ? selectedTranslation
-          : selectedLanguage;
-      }
-      if (fieldTwo) {
-        fieldTwo.value = mode === 'translation'
-          ? ''
-          : selectedLangTranslation;
-      }
+      script.addEventListener('load', createHubspotForm);
+      script.addEventListener('error', showLoadError);
+      if (needsScript) document.body.appendChild(script);
     }
-    updateHiddenFields();
-  }, [mode, selectedTranslation, selectedLanguage, selectedLangTranslation]);
+
+    return () => {
+      active = false;
+      script?.removeEventListener('load', createHubspotForm);
+      script?.removeEventListener('error', showLoadError);
+      hubspotForm.current = null;
+      container.replaceChildren();
+    };
+  }, []);
 
   return (
     <div style={styles.page}>
@@ -139,12 +165,12 @@ export default function App() {
             <select
               id="translationSelect"
               style={styles.select}
-              value={selectedTranslation}
-              onChange={e => setSelectedTranslation(e.target.value)}
+              value={selectedTranslationId}
+              onChange={e => setSelectedTranslationId(e.target.value)}
             >
-              {sortedBibleData.map(({ translation, language }) => (
-                <option key={translation} value={translation}>
-                  {`${translation} (${language})`}
+              {translations.map(entry => (
+                <option key={translationId(entry)} value={translationId(entry)}>
+                  {translationLabel(entry)}
                 </option>
               ))}
             </select>
@@ -162,9 +188,9 @@ export default function App() {
                 id="languageSelect"
                 style={styles.select}
                 value={selectedLanguage}
-                onChange={e => setSelectedLanguage(e.target.value)}
+                onChange={e => selectLanguage(e.target.value)}
               >
-                {sortedLanguages.map(lang => (
+                {languages.map(lang => (
                   <option key={lang} value={lang}>
                     {lang}
                   </option>
@@ -192,7 +218,10 @@ export default function App() {
         )}
 
         {/* HubSpot Form Container */}
-        <div id="hubspotFormContainer" style={{ marginTop: '2rem' }} />
+        <div id="hubspotFormContainer" ref={formContainer} style={{ marginTop: '2rem' }} />
+        {formLoadFailed && (
+          <p role="status" style={styles.label}>The form couldn’t load. Try refreshing the page.</p>
+        )}
       </div>
     </div>
   );
@@ -237,12 +266,3 @@ const styles = {
     boxSizing: 'border-box',
   },
 };
-
-
-
-
-
-
-
-
-
