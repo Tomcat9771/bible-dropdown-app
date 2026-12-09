@@ -236,10 +236,10 @@ export default function App() {
       <header className="reader-header">
         <div className="sponsor">
           <img
-            src="https://shieldsbooksandtax.com/wp-content/uploads/2026/11/Shields-Books-and-Tax-Logo-1024x512.png"
+            src="/shields-logo-transparent.png"
             alt=""
-            width="1024"
-            height="512"
+            width="720"
+            height="360"
           />
           <p>Sponsored by <a href="https://shieldsbooksandtax.com/">Shields Books And Tax</a></p>
         </div>
