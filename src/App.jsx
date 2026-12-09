@@ -89,7 +89,11 @@ function Scripture({ edition }) {
   }
 
   if (!edition.url) {
-    return <p className="notice" role="status">{edition.unavailable}</p>;
+    return (
+      <div className="notice">
+        <a href={edition.source} target="_blank" rel="noreferrer">Read on BibleSA</a>
+      </div>
+    );
   }
 
   if (failed) {
@@ -152,17 +156,19 @@ export default function App() {
         <Field id="translation" label="Translation" value={editionId} onChange={event => setEditionId(event.target.value)}>
           {editions.map(entry => (
             <option key={entry.id} value={entry.id}>
-              {entry.translation}{entry.url ? '' : ' (text unavailable)'}
+              {entry.translation}{entry.onlineOnly ? ' (read online)' : ''}
             </option>
           ))}
         </Field>
       </section>
       <Scripture key={edition.id} edition={edition} />
-      <footer className="source">
-        <a href={edition.source}>{edition.id === 'LEB' ? 'Lexham English Bible' : 'Text source'}</a>
-        {edition.credit && <span> · {edition.credit}</span>}
-        {edition.id === 'LEB' && <span> · <a href="https://www.logos.com/">Logos Bible Software</a></span>}
-      </footer>
+      {edition.url && (
+        <footer className="source">
+          <a href={edition.source}>{edition.id === 'LEB' ? 'Lexham English Bible' : 'Text source'}</a>
+          {edition.credit && <span> · {edition.credit}</span>}
+          {edition.id === 'LEB' && <span> · <a href="https://www.logos.com/">Logos Bible Software</a></span>}
+        </footer>
+      )}
     </main>
   );
 }
