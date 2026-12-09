@@ -16,7 +16,7 @@ h1 { font-size: clamp(2.25rem, 6vw, 3.65rem); color: #4d205d; line-height: 1.12;
 h2 { font-size: 1.65rem; line-height: 1.2; overflow-wrap: anywhere; }
 .edition-fields, .reference-fields { display: grid; gap: 1rem; margin-bottom: 1.25rem; }
 .edition-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-.reference-fields { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); }
+.reference-fields { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
 .field { min-width: 0; }
 .field label { display: block; margin-bottom: .35rem; font-weight: 650; }
 select, button { font: inherit; min-height: 2.75rem; border-radius: .45rem; }
@@ -28,6 +28,8 @@ button:hover { background: #4d205d; }
 .passage-header, .error { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 1rem; }
 .edition { color: #64516a; margin-top: .4rem; overflow-wrap: anywhere; }
 .verse { font-family: Georgia, serif; font-size: clamp(1.3rem, 3.5vw, 1.85rem); line-height: 1.55; margin-top: 1.25rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.verse + .verse { margin-top: .65rem; }
+.verse-number { font-size: .68em; font-weight: 700; color: #64516a; }
 .copy-message:empty { display: none; }
 .copy-message { margin-top: .85rem; color: #4d205d; }
 .source { margin-top: 1rem; font-size: .9rem; color: #64516a; }
@@ -36,5 +38,4 @@ a { color: #672779; text-underline-offset: .17em; }
 @media (max-width: 36rem) {
   .edition-fields { grid-template-columns: minmax(0, 1fr); }
   .reference-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .reference-fields .field:first-child { grid-column: 1 / -1; }
 }

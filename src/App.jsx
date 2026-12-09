@@ -16,17 +16,25 @@ function Field({ id, label, ...props }) {
   );
 }
 
-function Passage({ book, chapter, verse, edition }) {
+function Passage({ book, chapter, verses, edition }) {
   const [copyMessage, setCopyMessage] = useState('');
-  const reference = `${book} ${chapter}:${verse.verse}`;
+  const firstVerse = verses[0];
+  const lastVerse = verses.at(-1);
+  const isRange = verses.length > 1;
+  const verseLabel = isRange ? `${firstVerse.verse}–${lastVerse.verse}` : firstVerse.verse;
+  const reference = `${book} ${chapter}:${verseLabel}`;
 
-  async function copyVerse() {
+  async function copyPassage() {
     const translation = edition.id === 'LEB' ? 'LEB' : edition.translation;
+    const passageText = isRange
+      ? verses.map(verse => `${verse.verse} ${verse.text}`).join('\n')
+      : firstVerse.text;
+
     try {
-      await navigator.clipboard.writeText(`${reference} (${translation})\n${verse.text}`);
+      await navigator.clipboard.writeText(`${reference} (${translation})\n${passageText}`);
       setCopyMessage('Copied.');
     } catch {
-      setCopyMessage('Clipboard access is unavailable. Select the verse text to copy it manually.');
+      setCopyMessage('Clipboard access is unavailable. Select the passage text to copy it manually.');
     }
   }
 
@@ -37,9 +45,14 @@ function Passage({ book, chapter, verse, edition }) {
           <h2 id="verse-reference"><bdi>{reference}</bdi></h2>
           <p className="edition" dir="auto">{edition.translation}</p>
         </div>
-        <button type="button" onClick={copyVerse}>Copy to clipboard</button>
+        <button type="button" onClick={copyPassage}>Copy to clipboard</button>
       </div>
-      <p className="verse" dir="auto">{verse.text}</p>
+      {verses.map((verse, index) => (
+        <p className="verse" dir="auto" key={index}>
+          {isRange && <><bdi className="verse-number">{verse.verse}</bdi>{' '}</>}
+          {verse.text}
+        </p>
+      ))}
       <p className="copy-message" role="status">{copyMessage}</p>
     </article>
   );
@@ -51,7 +64,8 @@ function Scripture({ edition }) {
   const [request, setRequest] = useState(0);
   const [bookIndex, setBookIndex] = useState(0);
   const [chapterIndex, setChapterIndex] = useState(0);
-  const [verseIndex, setVerseIndex] = useState(0);
+  const [startVerseIndex, setStartVerseIndex] = useState(0);
+  const [endVerseIndex, setEndVerseIndex] = useState(0);
 
   useEffect(() => {
     if (!edition.url) return;
@@ -80,12 +94,20 @@ function Scripture({ edition }) {
   function selectBook(event) {
     setBookIndex(Number(event.target.value));
     setChapterIndex(0);
-    setVerseIndex(0);
+    setStartVerseIndex(0);
+    setEndVerseIndex(0);
   }
 
   function selectChapter(event) {
     setChapterIndex(Number(event.target.value));
-    setVerseIndex(0);
+    setStartVerseIndex(0);
+    setEndVerseIndex(0);
+  }
+
+  function selectStartVerse(event) {
+    const startIndex = Number(event.target.value);
+    setStartVerseIndex(startIndex);
+    setEndVerseIndex(previous => Math.max(previous, startIndex));
   }
 
   if (!edition.url) {
@@ -109,7 +131,7 @@ function Scripture({ edition }) {
 
   const book = books[bookIndex];
   const chapter = book.chapters[chapterIndex];
-  const verse = chapter.verses[verseIndex];
+  const selectedVerses = chapter.verses.slice(startVerseIndex, endVerseIndex + 1);
 
   return (
     <>
@@ -122,13 +144,25 @@ function Scripture({ edition }) {
             <option key={index} value={index}>{number}</option>
           ))}
         </Field>
-        <Field id="verse" label="Verse" value={verseIndex} onChange={event => setVerseIndex(Number(event.target.value))}>
+        <Field id="verse" label="Start verse" value={startVerseIndex} onChange={selectStartVerse}>
           {chapter.verses.map(({ verse: number }, index) => (
             <option key={index} value={index}>{number}</option>
           ))}
         </Field>
+        <Field id="end-verse" label="End verse" value={endVerseIndex} onChange={event => setEndVerseIndex(Number(event.target.value))}>
+          {chapter.verses.slice(startVerseIndex).map(({ verse: number }, offset) => {
+            const index = startVerseIndex + offset;
+            return <option key={index} value={index}>{number}</option>;
+          })}
+        </Field>
       </section>
-      <Passage key={`${bookIndex}:${chapterIndex}:${verseIndex}`} {...{ book: book.name, chapter: chapter.chapter, verse, edition }} />
+      <Passage
+        key={`${bookIndex}:${chapterIndex}:${startVerseIndex}:${endVerseIndex}`}
+        book={book.name}
+        chapter={chapter.chapter}
+        verses={selectedVerses}
+        edition={edition}
+      />
     </>
   );
 }
