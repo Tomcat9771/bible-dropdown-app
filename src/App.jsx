@@ -107,7 +107,9 @@ function Scripture({ edition }) {
   function selectStartVerse(event) {
     const startIndex = Number(event.target.value);
     setStartVerseIndex(startIndex);
-    setEndVerseIndex(previous => Math.max(previous, startIndex));
+    setEndVerseIndex(previous => (
+      previous === startVerseIndex ? startIndex : Math.max(previous, startIndex)
+    ));
   }
 
   if (!edition.url) {
