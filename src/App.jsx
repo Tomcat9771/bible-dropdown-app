@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import bibleData from './bibleData.json';
 import { readBooks } from './bible-reader.js';
+import { bibleSaBooks, bibleSaVerseUrl } from './bible-sa.js';
 
 const sorted = [...bibleData].sort((a, b) => a.translation.localeCompare(b.translation));
 const languages = [...new Set(sorted.map(entry => entry.language))].sort((a, b) => a.localeCompare(b));
@@ -62,6 +63,50 @@ function Passage({ book, chapter, verses, edition }) {
   );
 }
 
+function BibleSaPassage({ edition }) {
+  const [book, setBook] = useState(bibleSaBooks[0][0]);
+  const [chapter, setChapter] = useState('1');
+  const [verse, setVerse] = useState('1');
+  const url = bibleSaVerseUrl(edition.bibleSaCode, book, chapter, verse);
+  const bookName = bibleSaBooks.find(([code]) => code === book)[1];
+
+  function selectBook(event) {
+    setBook(event.target.value);
+    setChapter('1');
+    setVerse('1');
+  }
+
+  function selectChapter(event) {
+    setChapter(event.target.value);
+    setVerse('1');
+  }
+
+  return (
+    <>
+      <section className="reference-fields" aria-label="Verse selection">
+        <Field id="book" label="Book" value={book} onChange={selectBook}>
+          {bibleSaBooks.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </Field>
+        <div className="field">
+          <label htmlFor="biblesa-chapter">Chapter</label>
+          <input id="biblesa-chapter" type="number" inputMode="numeric" min="1" value={chapter} onChange={selectChapter} />
+        </div>
+        <div className="field">
+          <label htmlFor="biblesa-verse">Verse</label>
+          <input id="biblesa-verse" type="number" inputMode="numeric" min="1" value={verse} onChange={event => setVerse(event.target.value)} />
+        </div>
+      </section>
+      <div className="notice">
+        {url ? (
+          <a href={url} target="_blank" rel="noreferrer">Read {bookName} {chapter}:{verse} on BibleSA</a>
+        ) : (
+          <p role="status">Enter a positive whole number for both chapter and verse.</p>
+        )}
+      </div>
+    </>
+  );
+}
+
 function Scripture({ edition }) {
   const [books, setBooks] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -72,7 +117,6 @@ function Scripture({ edition }) {
   const [endVerseIndex, setEndVerseIndex] = useState(0);
 
   useEffect(() => {
-    if (!edition.url) return;
     const controller = new AbortController();
 
     async function load() {
@@ -114,14 +158,6 @@ function Scripture({ edition }) {
     setEndVerseIndex(previous => (
       previous === startVerseIndex ? startIndex : Math.max(previous, startIndex)
     ));
-  }
-
-  if (!edition.url) {
-    return (
-      <div className="notice">
-        <a href={edition.source} target="_blank" rel="noreferrer">Read on BibleSA</a>
-      </div>
-    );
   }
 
   if (failed) {
@@ -212,7 +248,11 @@ export default function App() {
           ))}
         </Field>
       </section>
-      <Scripture key={edition.id} edition={edition} />
+      {edition.bibleSaCode ? (
+        <BibleSaPassage edition={edition} />
+      ) : (
+        <Scripture key={edition.id} edition={edition} />
+      )}
       {edition.url && (
         <footer className="source">
           <a href={edition.source}>{edition.id === 'LEB' ? 'Lexham English Bible' : 'Text source'}</a>

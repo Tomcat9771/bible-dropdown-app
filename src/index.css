@@ -23,8 +23,8 @@ h2 { font-size: 1.65rem; line-height: 1.2; overflow-wrap: anywhere; }
 .reference-fields { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
 .field { min-width: 0; }
 .field label { display: block; margin-bottom: .35rem; font-weight: 650; }
-select, button { font: inherit; min-height: 2.75rem; border-radius: .45rem; }
-select { width: 100%; padding: .55rem .75rem; background: white; color: inherit; border: 1px solid #a391aa; }
+select, input, button { font: inherit; min-height: 2.75rem; border-radius: .45rem; }
+select, input { width: 100%; padding: .55rem .75rem; background: white; color: inherit; border: 1px solid #a391aa; }
 button { border: 1px solid transparent; padding: .55rem .9rem; background: #672779; color: white; font-weight: 650; cursor: pointer; }
 button:hover { background: #4d205d; }
 :focus-visible { outline: 3px solid #922aa8; outline-offset: 3px; }
