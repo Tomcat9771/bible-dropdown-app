@@ -249,7 +249,13 @@ export default function App() {
         <Field id="language" label="Language" value={language} onChange={selectLanguage}>
           {languages.map(name => <option key={name} value={name}>{name}</option>)}
         </Field>
-        <Field id="translation" label="Translation" value={editionId} onChange={event => setEditionId(event.target.value)}>
+        <Field
+          id="translation"
+          label="Translation"
+          value={editionId}
+          onChange={event => setEditionId(event.target.value)}
+          aria-describedby={edition.description ? 'edition-description' : undefined}
+        >
           {editions.map(entry => (
             <option key={entry.id} value={entry.id}>
               {entry.translation}{entry.onlineOnly ? ' (read online)' : ''}
@@ -257,6 +263,11 @@ export default function App() {
           ))}
         </Field>
       </section>
+      {edition.description && (
+        <p id="edition-description" className="edition-description">
+          {edition.description}
+        </p>
+      )}
       {edition.bibleSaCode ? (
         <BibleSaPassage edition={edition} />
       ) : (

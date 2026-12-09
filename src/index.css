@@ -20,6 +20,14 @@ h1 { font-size: clamp(2.25rem, 6vw, 3.65rem); color: #4d205d; line-height: 1.12;
 h2 { font-size: 1.65rem; line-height: 1.2; overflow-wrap: anywhere; }
 .edition-fields, .reference-fields { display: grid; gap: 1rem; margin-bottom: 1.25rem; }
 .edition-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.edition-description {
+  margin-bottom: 1.25rem;
+  padding: .65rem .85rem;
+  border-inline-start: 3px solid #a391aa;
+  background: #efe8f3;
+  color: #4d3556;
+  font-size: .9rem;
+}
 .reference-fields { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
 .field { min-width: 0; }
 .field label { display: block; margin-bottom: .35rem; font-weight: 650; }
