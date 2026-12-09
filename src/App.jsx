@@ -66,19 +66,24 @@ function Passage({ book, chapter, verses, edition }) {
 function BibleSaPassage({ edition }) {
   const [book, setBook] = useState(bibleSaBooks[0][0]);
   const [chapter, setChapter] = useState('1');
-  const [verse, setVerse] = useState('1');
-  const url = bibleSaVerseUrl(edition.bibleSaCode, book, chapter, verse);
+  const [startVerse, setStartVerse] = useState('1');
+  const [endVerse, setEndVerse] = useState('');
+  const lastVerse = endVerse || startVerse;
+  const url = bibleSaVerseUrl(edition.bibleSaCode, book, chapter, startVerse, lastVerse);
+  const verses = startVerse === lastVerse ? startVerse : `${startVerse}–${lastVerse}`;
   const bookName = bibleSaBooks.find(([code]) => code === book)[1];
 
   function selectBook(event) {
     setBook(event.target.value);
     setChapter('1');
-    setVerse('1');
+    setStartVerse('1');
+    setEndVerse('');
   }
 
   function selectChapter(event) {
     setChapter(event.target.value);
-    setVerse('1');
+    setStartVerse('1');
+    setEndVerse('');
   }
 
   return (
@@ -92,15 +97,19 @@ function BibleSaPassage({ edition }) {
           <input id="biblesa-chapter" type="number" inputMode="numeric" min="1" value={chapter} onChange={selectChapter} />
         </div>
         <div className="field">
-          <label htmlFor="biblesa-verse">Verse</label>
-          <input id="biblesa-verse" type="number" inputMode="numeric" min="1" value={verse} onChange={event => setVerse(event.target.value)} />
+          <label htmlFor="biblesa-verse">Start verse</label>
+          <input id="biblesa-verse" type="number" inputMode="numeric" min="1" value={startVerse} onChange={event => setStartVerse(event.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="biblesa-end-verse">End verse</label>
+          <input id="biblesa-end-verse" type="number" inputMode="numeric" min={startVerse || '1'} placeholder="Optional" value={endVerse} onChange={event => setEndVerse(event.target.value)} />
         </div>
       </section>
       <div className="notice">
         {url ? (
-          <a href={url} target="_blank" rel="noreferrer">Read {bookName} {chapter}:{verse} on BibleSA</a>
+          <a href={url} target="_blank" rel="noreferrer">Read {bookName} {chapter}:{verses} on BibleSA</a>
         ) : (
-          <p role="status">Enter a positive whole number for both chapter and verse.</p>
+          <p role="status">Enter positive whole numbers. The end verse must be at or after the start verse.</p>
         )}
       </div>
     </>

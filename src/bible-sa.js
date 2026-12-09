@@ -70,9 +70,11 @@ export const bibleSaBooks = [
 
 const knownBookCodes = new Set(bibleSaBooks.map(([code]) => code));
 
-export function bibleSaVerseUrl(edition, book, chapter, verse) {
+export function bibleSaVerseUrl(edition, book, chapter, startVerse, endVerse = startVerse) {
   if (!['AFR53', 'AFR83'].includes(edition) || !knownBookCodes.has(book)) return null;
-  if (![chapter, verse].every(number => /^[1-9]\d*$/.test(number))) return null;
+  if (![chapter, startVerse, endVerse].every(value => /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)))) return null;
+  if (Number(endVerse) < Number(startVerse)) return null;
 
-  return `https://www.biblesa.co.za/af/bybel/${edition}/${book}.${chapter}.${verse}`;
+  const verses = startVerse === endVerse ? startVerse : `${startVerse}-${endVerse}`;
+  return `https://www.biblesa.co.za/af/bybel/${edition}/${book}.${chapter}.${verses}`;
 }
