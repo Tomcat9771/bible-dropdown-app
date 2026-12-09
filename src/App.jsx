@@ -1,248 +1,285 @@
-// src/App.jsx
-import React, { useState, useMemo, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import bibleData from './bibleData.json';
+import { readBooks } from './bible-reader.js';
+import { bibleSaBooks, bibleSaVerseUrl } from './bible-sa.js';
 
-export default function App() {
-  // 1️⃣ Sort all translations A→Z
-  const sortedBibleData = useMemo(
-    () =>
-      [...bibleData].sort((a, b) =>
-        a.translation.localeCompare(b.translation, undefined, { sensitivity: 'base' })
-      ),
-    []
-  );
+const sorted = [...bibleData].sort((a, b) => a.translation.localeCompare(b.translation));
+const languages = [...new Set(sorted.map(entry => entry.language))].sort((a, b) => a.localeCompare(b));
+const defaultEdition = sorted.find(entry => entry.id === 'KJV');
+const editionsFor = language => sorted.filter(entry => entry.language === language);
 
-  // State for translation dropdown (mode: translation)
-  const [selectedTranslation, setSelectedTranslation] = useState(
-    sortedBibleData[0]?.translation || ''
-  );
-
-  // 2️⃣ Group by language
-  const langMap = useMemo(() => {
-    return bibleData.reduce((map, { translation, language }) => {
-      (map[language] ??= []).push(translation);
-      return map;
-    }, {});
-  }, []);
-
-  // 3️⃣ Sorted list of languages
-  const sortedLanguages = useMemo(
-    () => Object.keys(langMap).sort((a, b) => a.localeCompare(b)),
-    [langMap]
-  );
-
-  // UI state
-  const [mode, setMode] = useState('translation');
-  const [selectedLanguage, setSelectedLanguage] = useState(
-    sortedLanguages[0] || ''
-  );
-
-  // 4️⃣ Translations for the selected language
-  const languageTranslations = useMemo(
-    () => (langMap[selectedLanguage] || []).sort((a, b) =>
-      a.localeCompare(b, undefined, { sensitivity: 'base' })
-    ),
-    [langMap, selectedLanguage]
-  );
-
-  // State for second dropdown (mode: language)
-  const [selectedLangTranslation, setSelectedLangTranslation] = useState(
-    languageTranslations[0] || ''
-  );
-  useEffect(() => {
-    setSelectedLangTranslation(languageTranslations[0] || '');
-  }, [languageTranslations]);
-
-  // 5️⃣ Load HubSpot form once on mount
-  useEffect(() => {
-    const scriptId = 'hubspot-forms-script';
-    function createHubspotForm() {
-      if (!window.hbspt) return;
-      window.hbspt.forms.create({
-        portalId: '146384551',
-        formId: '214dd91e-f88c-4f37-9eb9-faeee3ca41e9',
-        target: '#hubspotFormContainer',
-        onFormReady: () => {
-          updateHiddenFields();
-        }
-      });
-    }
-
-    if (!document.getElementById(scriptId)) {
-      const script = document.createElement('script');
-      script.id = scriptId;
-      script.src = 'https://js.hsforms.net/forms/v2.js';
-      script.defer = true;
-      script.onload = createHubspotForm;
-      document.body.appendChild(script);
-    } else {
-      createHubspotForm();
-    }
-  }, []);
-
-  // 6️⃣ Update hidden HubSpot fields whenever choices change
-  useEffect(() => {
-    function updateHiddenFields() {
-      const fieldOne = document.querySelector(
-        'input[name="trading_as__if_applicable_"]'
-      );
-      const fieldTwo = document.querySelector(
-        'input[name="company"]'
-      );
-      if (fieldOne) {
-        fieldOne.value = mode === 'translation'
-          ? selectedTranslation
-          : selectedLanguage;
-      }
-      if (fieldTwo) {
-        fieldTwo.value = mode === 'translation'
-          ? ''
-          : selectedLangTranslation;
-      }
-    }
-    updateHiddenFields();
-  }, [mode, selectedTranslation, selectedLanguage, selectedLangTranslation]);
-
+function Field({ id, label, ...props }) {
   return (
-    <div style={styles.page}>
-      <div style={styles.panel}>
-        {/* Mode Switch */}
-        <div style={styles.field}>
-          <label style={styles.label}>
-            <input
-              type="radio"
-              name="mode"
-              value="translation"
-              checked={mode === 'translation'}
-              onChange={() => setMode('translation')}
-            />{' '}
-            Choose by Translation
-          </label>
-          <label style={{ ...styles.label, marginLeft: '2rem' }}>
-            <input
-              type="radio"
-              name="mode"
-              value="language"
-              checked={mode === 'language'}
-              onChange={() => setMode('language')}
-            />{' '}
-            Choose by Language
-          </label>
-        </div>
-
-        {/* Translation Dropdown */}
-        {mode === 'translation' && (
-          <div style={styles.field}>
-            <label htmlFor="translationSelect" style={styles.label}>
-              Translation (with Language):
-            </label>
-            <select
-              id="translationSelect"
-              style={styles.select}
-              value={selectedTranslation}
-              onChange={e => setSelectedTranslation(e.target.value)}
-            >
-              {sortedBibleData.map(({ translation, language }) => (
-                <option key={translation} value={translation}>
-                  {`${translation} (${language})`}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {/* Language → Translations Dropdowns */}
-        {mode === 'language' && (
-          <>
-            <div style={styles.field}>
-              <label htmlFor="languageSelect" style={styles.label}>
-                Language:
-              </label>
-              <select
-                id="languageSelect"
-                style={styles.select}
-                value={selectedLanguage}
-                onChange={e => setSelectedLanguage(e.target.value)}
-              >
-                {sortedLanguages.map(lang => (
-                  <option key={lang} value={lang}>
-                    {lang}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div style={styles.field}>
-              <label htmlFor="langTranslationSelect" style={styles.label}>
-                Translations for “{selectedLanguage}”:
-              </label>
-              <select
-                id="langTranslationSelect"
-                style={styles.select}
-                value={selectedLangTranslation}
-                onChange={e => setSelectedLangTranslation(e.target.value)}
-              >
-                {languageTranslations.map(trans => (
-                  <option key={trans} value={trans}>
-                    {trans}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </>
-        )}
-
-        {/* HubSpot Form Container */}
-        <div id="hubspotFormContainer" style={{ marginTop: '2rem' }} />
-      </div>
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} {...props} />
     </div>
   );
 }
 
-const styles = {
-  page: {
-    backgroundColor: '#6B1A7B',
-    minHeight: '100vh',
-    width: '100vw',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-    padding: '2rem 0',
-    boxSizing: 'border-box',
-    margin: 0,
-  },
-  panel: {
-    width: '100%',
-    maxWidth: '1140px',
-    boxSizing: 'border-box',
-    padding: '1rem',
-  },
-  field: {
-    marginBottom: '1.5rem',
-  },
-  label: {
-    color: 'white',
-    fontWeight: 'bold',
-    display: 'inline-block',
-    marginBottom: '0.5rem',
-  },
-  select: {
-    width: '100%',
-    padding: '0.5rem',
-    fontSize: '1rem',
-    backgroundColor: '#6B1A7B',
-    color: 'white',
-    border: '1px solid #fff',
-    borderRadius: '4px',
-    marginTop: '0.5rem',
-    boxSizing: 'border-box',
-  },
-};
+function Passage({ book, chapter, verses, edition }) {
+  const [copyMessage, setCopyMessage] = useState('');
+  const firstVerse = verses[0];
+  const lastVerse = verses.at(-1);
+  const isRange = verses.length > 1;
+  const verseLabel = isRange ? `${firstVerse.verse}–${lastVerse.verse}` : firstVerse.verse;
+  const reference = `${book} ${chapter}:${verseLabel}`;
 
+  async function copyPassage() {
+    const translation = edition.id === 'LEB' ? 'LEB' : edition.translation;
+    const passageText = isRange
+      ? verses.map(verse => `${verse.verse} ${verse.text}`).join('\n')
+      : firstVerse.text;
 
+    try {
+      await navigator.clipboard.writeText(`${reference} (${translation})\n${passageText}`);
+      setCopyMessage('Copied.');
+    } catch {
+      setCopyMessage('Clipboard access is unavailable. Select the passage text to copy it manually.');
+    }
+  }
 
+  return (
+    <article className="passage" aria-labelledby="verse-reference">
+      <div className="passage-header">
+        <div>
+          <h2 id="verse-reference"><bdi>{reference}</bdi></h2>
+          <p className="edition" dir="auto">{edition.translation}</p>
+        </div>
+        <div className="copy-actions">
+          <button type="button" onClick={copyPassage}>Copy to clipboard</button>
+          <p className="copy-message" role="status" data-success={copyMessage === 'Copied.'}>
+            {copyMessage}
+          </p>
+        </div>
+      </div>
+      {verses.map((verse, index) => (
+        <p className="verse" dir="auto" key={index}>
+          {isRange && <><bdi className="verse-number">{verse.verse}</bdi>{' '}</>}
+          {verse.text}
+        </p>
+      ))}
+    </article>
+  );
+}
 
+function BibleSaPassage({ edition }) {
+  const [book, setBook] = useState(bibleSaBooks[0][0]);
+  const [chapter, setChapter] = useState('1');
+  const [startVerse, setStartVerse] = useState('1');
+  const [endVerse, setEndVerse] = useState('');
+  const lastVerse = endVerse || startVerse;
+  const url = bibleSaVerseUrl(edition.bibleSaCode, book, chapter, startVerse, lastVerse);
+  const verses = startVerse === lastVerse ? startVerse : `${startVerse}–${lastVerse}`;
+  const bookName = bibleSaBooks.find(([code]) => code === book)[1];
 
+  function selectBook(event) {
+    setBook(event.target.value);
+    setChapter('1');
+    setStartVerse('1');
+    setEndVerse('');
+  }
 
+  function selectChapter(event) {
+    setChapter(event.target.value);
+    setStartVerse('1');
+    setEndVerse('');
+  }
 
+  return (
+    <>
+      <section className="reference-fields" aria-label="Verse selection">
+        <Field id="book" label="Book" value={book} onChange={selectBook}>
+          {bibleSaBooks.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </Field>
+        <div className="field">
+          <label htmlFor="biblesa-chapter">Chapter</label>
+          <input id="biblesa-chapter" type="number" inputMode="numeric" min="1" value={chapter} onChange={selectChapter} />
+        </div>
+        <div className="field">
+          <label htmlFor="biblesa-verse">Start verse</label>
+          <input id="biblesa-verse" type="number" inputMode="numeric" min="1" value={startVerse} onChange={event => setStartVerse(event.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="biblesa-end-verse">End verse</label>
+          <input id="biblesa-end-verse" type="number" inputMode="numeric" min={startVerse || '1'} placeholder="Optional" value={endVerse} onChange={event => setEndVerse(event.target.value)} />
+        </div>
+      </section>
+      <div className="notice">
+        {url ? (
+          <a href={url} target="_blank" rel="noreferrer">Read {bookName} {chapter}:{verses} on BibleSA</a>
+        ) : (
+          <p role="status">Enter positive whole numbers. The end verse must be at or after the start verse.</p>
+        )}
+      </div>
+    </>
+  );
+}
 
+function Scripture({ edition }) {
+  const [books, setBooks] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [request, setRequest] = useState(0);
+  const [bookIndex, setBookIndex] = useState(0);
+  const [chapterIndex, setChapterIndex] = useState(0);
+  const [startVerseIndex, setStartVerseIndex] = useState(0);
+  const [endVerseIndex, setEndVerseIndex] = useState(0);
 
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const response = await fetch(edition.url, { signal: controller.signal });
+        if (!response.ok) throw new Error(`Bible source returned ${response.status}`);
+        const reading = readBooks(await response.json());
+        if (!controller.signal.aborted) setBooks(reading);
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      }
+    }
+
+    load();
+    return () => controller.abort();
+  }, [edition.url, request]);
+
+  function retry() {
+    setFailed(false);
+    setRequest(previous => previous + 1);
+  }
+
+  function selectBook(event) {
+    setBookIndex(Number(event.target.value));
+    setChapterIndex(0);
+    setStartVerseIndex(0);
+    setEndVerseIndex(0);
+  }
+
+  function selectChapter(event) {
+    setChapterIndex(Number(event.target.value));
+    setStartVerseIndex(0);
+    setEndVerseIndex(0);
+  }
+
+  function selectStartVerse(event) {
+    const startIndex = Number(event.target.value);
+    setStartVerseIndex(startIndex);
+    setEndVerseIndex(previous => (
+      previous === startVerseIndex ? startIndex : Math.max(previous, startIndex)
+    ));
+  }
+
+  if (failed) {
+    return (
+      <div className="notice error">
+        <span role="alert">Couldn’t load this translation.</span>
+        <button type="button" onClick={retry}>Try again</button>
+      </div>
+    );
+  }
+
+  if (!books) return <p className="notice" role="status">Loading Bible text…</p>;
+
+  const book = books[bookIndex];
+  const chapter = book.chapters[chapterIndex];
+  const selectedVerses = chapter.verses.slice(startVerseIndex, endVerseIndex + 1);
+
+  return (
+    <>
+      <section className="reference-fields" aria-label="Verse selection">
+        <Field id="book" label="Book" value={bookIndex} onChange={selectBook}>
+          {books.map(({ name }, index) => <option key={index} value={index}>{name}</option>)}
+        </Field>
+        <Field id="chapter" label="Chapter" value={chapterIndex} onChange={selectChapter}>
+          {book.chapters.map(({ chapter: number }, index) => (
+            <option key={index} value={index}>{number}</option>
+          ))}
+        </Field>
+        <Field id="verse" label="Start verse" value={startVerseIndex} onChange={selectStartVerse}>
+          {chapter.verses.map(({ verse: number }, index) => (
+            <option key={index} value={index}>{number}</option>
+          ))}
+        </Field>
+        <Field id="end-verse" label="End verse" value={endVerseIndex} onChange={event => setEndVerseIndex(Number(event.target.value))}>
+          {chapter.verses.slice(startVerseIndex).map(({ verse: number }, offset) => {
+            const index = startVerseIndex + offset;
+            return <option key={index} value={index}>{number}</option>;
+          })}
+        </Field>
+      </section>
+      <Passage
+        key={`${bookIndex}:${chapterIndex}:${startVerseIndex}:${endVerseIndex}`}
+        book={book.name}
+        chapter={chapter.chapter}
+        verses={selectedVerses}
+        edition={edition}
+      />
+    </>
+  );
+}
+
+export default function App() {
+  const [language, setLanguage] = useState(defaultEdition.language);
+  const [editionId, setEditionId] = useState(defaultEdition.id);
+  const editions = editionsFor(language);
+  const edition = editions.find(entry => entry.id === editionId);
+
+  function selectLanguage(event) {
+    const nextLanguage = event.target.value;
+    const options = editionsFor(nextLanguage);
+    setLanguage(nextLanguage);
+    setEditionId((options.find(entry => entry.url) ?? options[0]).id);
+  }
+
+  return (
+    <main className="reader">
+      <header className="reader-header">
+        <div className="sponsor">
+          <img
+            src="/shields-logo-transparent.png"
+            alt=""
+            width="720"
+            height="360"
+          />
+          <p>Sponsored by <a href="https://shieldsbooksandtax.com/">Shields Books And Tax</a></p>
+        </div>
+        <h1>Bible Reader</h1>
+      </header>
+      <section className="edition-fields" aria-label="Bible edition">
+        <Field id="language" label="Language" value={language} onChange={selectLanguage}>
+          {languages.map(name => <option key={name} value={name}>{name}</option>)}
+        </Field>
+        <Field
+          id="translation"
+          label="Translation"
+          value={editionId}
+          onChange={event => setEditionId(event.target.value)}
+          aria-describedby={edition.description ? 'edition-description' : undefined}
+        >
+          {editions.map(entry => (
+            <option key={entry.id} value={entry.id}>
+              {entry.translation}{entry.onlineOnly ? ' (read online)' : ''}
+            </option>
+          ))}
+        </Field>
+      </section>
+      {edition.description && (
+        <p id="edition-description" className="edition-description">
+          {edition.description}
+        </p>
+      )}
+      {edition.bibleSaCode ? (
+        <BibleSaPassage edition={edition} />
+      ) : (
+        <Scripture key={edition.id} edition={edition} />
+      )}
+      {edition.url && (
+        <footer className="source">
+          <a href={edition.source}>{edition.id === 'LEB' ? 'Lexham English Bible' : 'Text source'}</a>
+          {edition.credit && <span> · {edition.credit}</span>}
+          {edition.id === 'LEB' && <span> · <a href="https://www.logos.com/">Logos Bible Software</a></span>}
+        </footer>
+      )}
+    </main>
+  );
+}
