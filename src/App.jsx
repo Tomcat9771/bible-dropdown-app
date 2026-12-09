@@ -1,268 +1,168 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import bibleData from './bibleData.json';
+import { readBooks } from './bible-reader.js';
 
-const compareNames = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' });
-const translations = [...bibleData].sort((a, b) => compareNames(a.translation, b.translation));
+const sorted = [...bibleData].sort((a, b) => a.translation.localeCompare(b.translation));
+const languages = [...new Set(sorted.map(entry => entry.language))].sort((a, b) => a.localeCompare(b));
+const defaultEdition = sorted.find(entry => entry.id === 'KJV');
+const editionsFor = language => sorted.filter(entry => entry.language === language);
 
-const translationsByLanguage = new Map();
-const translationNameCounts = new Map();
-const translationsById = new Map();
-
-function translationId({ translation, language }) {
-  return JSON.stringify([translation, language]);
-}
-
-function translationLabel({ translation, language }) {
-  return `${translation} (${language})`;
-}
-
-for (const entry of translations) {
-  const { translation, language } = entry;
-  if (!translationsByLanguage.has(language)) translationsByLanguage.set(language, []);
-  translationsByLanguage.get(language).push(translation);
-  translationNameCounts.set(translation, (translationNameCounts.get(translation) ?? 0) + 1);
-  translationsById.set(translationId(entry), entry);
-}
-
-const languages = [...translationsByLanguage.keys()].sort((a, b) => a.localeCompare(b));
-
-function updateHiddenFields(form, fields) {
-  for (const [name, value] of Object.entries(fields)) {
-    const input = form.querySelector(`input[name="${name}"]`);
-    if (input && input.value !== value) {
-      input.value = value;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-  }
-}
-
-export default function App() {
-  const [mode, setMode] = useState('translation');
-  const [selectedTranslationId, setSelectedTranslationId] = useState(
-    translations.length ? translationId(translations[0]) : ''
-  );
-  const [selectedLanguage, setSelectedLanguage] = useState(languages[0] ?? '');
-  const languageTranslations = translationsByLanguage.get(selectedLanguage) ?? [];
-  const [selectedLangTranslation, setSelectedLangTranslation] = useState(
-    languageTranslations[0] ?? ''
-  );
-  const [formLoadFailed, setFormLoadFailed] = useState(false);
-  const formContainer = useRef(null);
-  const hubspotForm = useRef(null);
-  const latestFields = useRef(null);
-
-  function selectLanguage(language) {
-    setSelectedLanguage(language);
-    setSelectedLangTranslation(translationsByLanguage.get(language)?.[0] ?? '');
-  }
-
-  useEffect(() => {
-    const entry = translationsById.get(selectedTranslationId);
-    let translation = entry?.translation ?? '';
-    if (entry && translationNameCounts.get(translation) > 1) {
-      translation = translationLabel(entry);
-    }
-
-    const fields = {
-      trading_as__if_applicable_: mode === 'translation' ? translation : selectedLanguage,
-      company: mode === 'translation' ? '' : selectedLangTranslation,
-    };
-    latestFields.current = fields;
-    if (hubspotForm.current) updateHiddenFields(hubspotForm.current, fields);
-  }, [mode, selectedTranslationId, selectedLanguage, selectedLangTranslation]);
-
-  useEffect(() => {
-    const container = formContainer.current;
-    const scriptId = 'hubspot-forms-script';
-    let active = true;
-    let script;
-
-    function showLoadError() {
-      if (active) setFormLoadFailed(true);
-    }
-
-    function createHubspotForm() {
-      if (!active) return;
-      if (!window.hbspt?.forms?.create) {
-        showLoadError();
-        return;
-      }
-
-      window.hbspt.forms.create({
-        portalId: '146384551',
-        formId: '214dd91e-f88c-4f37-9eb9-faeee3ca41e9',
-        target: '#hubspotFormContainer',
-        onFormReady: ($form) => {
-          if (!active) return;
-          const form = $form?.[0] ?? container.querySelector('form');
-          if (!form) return;
-
-          hubspotForm.current = form;
-          updateHiddenFields(form, latestFields.current);
-        },
-      });
-    }
-
-    if (window.hbspt?.forms?.create) {
-      queueMicrotask(createHubspotForm);
-    } else {
-      script = document.getElementById(scriptId);
-      const needsScript = !script;
-      if (needsScript) {
-        script = document.createElement('script');
-        script.id = scriptId;
-        script.src = 'https://js.hsforms.net/forms/embed/v2.js';
-        script.async = true;
-      }
-
-      script.addEventListener('load', createHubspotForm);
-      script.addEventListener('error', showLoadError);
-      if (needsScript) document.body.appendChild(script);
-    }
-
-    return () => {
-      active = false;
-      script?.removeEventListener('load', createHubspotForm);
-      script?.removeEventListener('error', showLoadError);
-      hubspotForm.current = null;
-      container.replaceChildren();
-    };
-  }, []);
-
+function Field({ id, label, ...props }) {
   return (
-    <div style={styles.page}>
-      <div style={styles.panel}>
-        {/* Mode Switch */}
-        <div style={styles.field}>
-          <label style={styles.label}>
-            <input
-              type="radio"
-              name="mode"
-              value="translation"
-              checked={mode === 'translation'}
-              onChange={() => setMode('translation')}
-            />{' '}
-            Choose by Translation
-          </label>
-          <label style={{ ...styles.label, marginLeft: '2rem' }}>
-            <input
-              type="radio"
-              name="mode"
-              value="language"
-              checked={mode === 'language'}
-              onChange={() => setMode('language')}
-            />{' '}
-            Choose by Language
-          </label>
-        </div>
-
-        {/* Translation Dropdown */}
-        {mode === 'translation' && (
-          <div style={styles.field}>
-            <label htmlFor="translationSelect" style={styles.label}>
-              Translation (with Language):
-            </label>
-            <select
-              id="translationSelect"
-              style={styles.select}
-              value={selectedTranslationId}
-              onChange={e => setSelectedTranslationId(e.target.value)}
-            >
-              {translations.map(entry => (
-                <option key={translationId(entry)} value={translationId(entry)}>
-                  {translationLabel(entry)}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {/* Language → Translations Dropdowns */}
-        {mode === 'language' && (
-          <>
-            <div style={styles.field}>
-              <label htmlFor="languageSelect" style={styles.label}>
-                Language:
-              </label>
-              <select
-                id="languageSelect"
-                style={styles.select}
-                value={selectedLanguage}
-                onChange={e => selectLanguage(e.target.value)}
-              >
-                {languages.map(lang => (
-                  <option key={lang} value={lang}>
-                    {lang}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div style={styles.field}>
-              <label htmlFor="langTranslationSelect" style={styles.label}>
-                Translations for “{selectedLanguage}”:
-              </label>
-              <select
-                id="langTranslationSelect"
-                style={styles.select}
-                value={selectedLangTranslation}
-                onChange={e => setSelectedLangTranslation(e.target.value)}
-              >
-                {languageTranslations.map(trans => (
-                  <option key={trans} value={trans}>
-                    {trans}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </>
-        )}
-
-        {/* HubSpot Form Container */}
-        <div id="hubspotFormContainer" ref={formContainer} style={{ marginTop: '2rem' }} />
-        {formLoadFailed && (
-          <p role="status" style={styles.label}>The form couldn’t load. Try refreshing the page.</p>
-        )}
-      </div>
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} {...props} />
     </div>
   );
 }
 
-const styles = {
-  page: {
-    backgroundColor: '#6B1A7B',
-    minHeight: '100vh',
-    width: '100vw',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-    padding: '2rem 0',
-    boxSizing: 'border-box',
-    margin: 0,
-  },
-  panel: {
-    width: '100%',
-    maxWidth: '1140px',
-    boxSizing: 'border-box',
-    padding: '1rem',
-  },
-  field: {
-    marginBottom: '1.5rem',
-  },
-  label: {
-    color: 'white',
-    fontWeight: 'bold',
-    display: 'inline-block',
-    marginBottom: '0.5rem',
-  },
-  select: {
-    width: '100%',
-    padding: '0.5rem',
-    fontSize: '1rem',
-    backgroundColor: '#6B1A7B',
-    color: 'white',
-    border: '1px solid #fff',
-    borderRadius: '4px',
-    marginTop: '0.5rem',
-    boxSizing: 'border-box',
-  },
-};
+function Passage({ book, chapter, verse, edition }) {
+  const [copyMessage, setCopyMessage] = useState('');
+  const reference = `${book} ${chapter}:${verse.verse}`;
+
+  async function copyVerse() {
+    const translation = edition.id === 'LEB' ? 'LEB' : edition.translation;
+    try {
+      await navigator.clipboard.writeText(`${reference} (${translation})\n${verse.text}`);
+      setCopyMessage('Copied.');
+    } catch {
+      setCopyMessage('Clipboard access is unavailable. Select the verse text to copy it manually.');
+    }
+  }
+
+  return (
+    <article className="passage" aria-labelledby="verse-reference">
+      <div className="passage-header">
+        <div>
+          <h2 id="verse-reference"><bdi>{reference}</bdi></h2>
+          <p className="edition" dir="auto">{edition.translation}</p>
+        </div>
+        <button type="button" onClick={copyVerse}>Copy to clipboard</button>
+      </div>
+      <p className="verse" dir="auto">{verse.text}</p>
+      <p className="copy-message" role="status">{copyMessage}</p>
+    </article>
+  );
+}
+
+function Scripture({ edition }) {
+  const [books, setBooks] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [request, setRequest] = useState(0);
+  const [bookIndex, setBookIndex] = useState(0);
+  const [chapterIndex, setChapterIndex] = useState(0);
+  const [verseIndex, setVerseIndex] = useState(0);
+
+  useEffect(() => {
+    if (!edition.url) return;
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const response = await fetch(edition.url, { signal: controller.signal });
+        if (!response.ok) throw new Error(`Bible source returned ${response.status}`);
+        const reading = readBooks(await response.json());
+        if (!controller.signal.aborted) setBooks(reading);
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      }
+    }
+
+    load();
+    return () => controller.abort();
+  }, [edition.url, request]);
+
+  function retry() {
+    setFailed(false);
+    setRequest(previous => previous + 1);
+  }
+
+  function selectBook(event) {
+    setBookIndex(Number(event.target.value));
+    setChapterIndex(0);
+    setVerseIndex(0);
+  }
+
+  function selectChapter(event) {
+    setChapterIndex(Number(event.target.value));
+    setVerseIndex(0);
+  }
+
+  if (!edition.url) {
+    return <p className="notice" role="status">{edition.unavailable}</p>;
+  }
+
+  if (failed) {
+    return (
+      <div className="notice error">
+        <span role="alert">Couldn’t load this translation.</span>
+        <button type="button" onClick={retry}>Try again</button>
+      </div>
+    );
+  }
+
+  if (!books) return <p className="notice" role="status">Loading Bible text…</p>;
+
+  const book = books[bookIndex];
+  const chapter = book.chapters[chapterIndex];
+  const verse = chapter.verses[verseIndex];
+
+  return (
+    <>
+      <section className="reference-fields" aria-label="Verse selection">
+        <Field id="book" label="Book" value={bookIndex} onChange={selectBook}>
+          {books.map(({ name }, index) => <option key={index} value={index}>{name}</option>)}
+        </Field>
+        <Field id="chapter" label="Chapter" value={chapterIndex} onChange={selectChapter}>
+          {book.chapters.map(({ chapter: number }, index) => (
+            <option key={index} value={index}>{number}</option>
+          ))}
+        </Field>
+        <Field id="verse" label="Verse" value={verseIndex} onChange={event => setVerseIndex(Number(event.target.value))}>
+          {chapter.verses.map(({ verse: number }, index) => (
+            <option key={index} value={index}>{number}</option>
+          ))}
+        </Field>
+      </section>
+      <Passage key={`${bookIndex}:${chapterIndex}:${verseIndex}`} {...{ book: book.name, chapter: chapter.chapter, verse, edition }} />
+    </>
+  );
+}
+
+export default function App() {
+  const [language, setLanguage] = useState(defaultEdition.language);
+  const [editionId, setEditionId] = useState(defaultEdition.id);
+  const editions = editionsFor(language);
+  const edition = editions.find(entry => entry.id === editionId);
+
+  function selectLanguage(event) {
+    const nextLanguage = event.target.value;
+    const options = editionsFor(nextLanguage);
+    setLanguage(nextLanguage);
+    setEditionId((options.find(entry => entry.url) ?? options[0]).id);
+  }
+
+  return (
+    <main className="reader">
+      <h1>Bible Reader</h1>
+      <section className="edition-fields" aria-label="Bible edition">
+        <Field id="language" label="Language" value={language} onChange={selectLanguage}>
+          {languages.map(name => <option key={name} value={name}>{name}</option>)}
+        </Field>
+        <Field id="translation" label="Translation" value={editionId} onChange={event => setEditionId(event.target.value)}>
+          {editions.map(entry => (
+            <option key={entry.id} value={entry.id}>
+              {entry.translation}{entry.url ? '' : ' (text unavailable)'}
+            </option>
+          ))}
+        </Field>
+      </section>
+      <Scripture key={edition.id} edition={edition} />
+      <footer className="source">
+        <a href={edition.source}>{edition.id === 'LEB' ? 'Lexham English Bible' : 'Text source'}</a>
+        {edition.credit && <span> · {edition.credit}</span>}
+        {edition.id === 'LEB' && <span> · <a href="https://www.logos.com/">Logos Bible Software</a></span>}
+      </footer>
+    </main>
+  );
+}
