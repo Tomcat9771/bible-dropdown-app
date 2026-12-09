@@ -45,7 +45,12 @@ function Passage({ book, chapter, verses, edition }) {
           <h2 id="verse-reference"><bdi>{reference}</bdi></h2>
           <p className="edition" dir="auto">{edition.translation}</p>
         </div>
-        <button type="button" onClick={copyPassage}>Copy to clipboard</button>
+        <div className="copy-actions">
+          <button type="button" onClick={copyPassage}>Copy to clipboard</button>
+          <p className="copy-message" role="status" data-success={copyMessage === 'Copied.'}>
+            {copyMessage}
+          </p>
+        </div>
       </div>
       {verses.map((verse, index) => (
         <p className="verse" dir="auto" key={index}>
@@ -53,7 +58,6 @@ function Passage({ book, chapter, verses, edition }) {
           {verse.text}
         </p>
       ))}
-      <p className="copy-message" role="status">{copyMessage}</p>
     </article>
   );
 }
@@ -184,7 +188,18 @@ export default function App() {
 
   return (
     <main className="reader">
-      <h1>Bible Reader</h1>
+      <header className="reader-header">
+        <div className="sponsor">
+          <img
+            src="https://shieldsbooksandtax.com/wp-content/uploads/2026/11/Shields-Books-and-Tax-Logo-1024x512.png"
+            alt=""
+            width="1024"
+            height="512"
+          />
+          <p>Sponsored by <a href="https://shieldsbooksandtax.com/">Shields Books And Tax</a></p>
+        </div>
+        <h1>Bible Reader</h1>
+      </header>
       <section className="edition-fields" aria-label="Bible edition">
         <Field id="language" label="Language" value={language} onChange={selectLanguage}>
           {languages.map(name => <option key={name} value={name}>{name}</option>)}
